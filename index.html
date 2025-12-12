@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grand Roulette - 高級ルーレット</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&family=Montserrat:wght@700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #1a202c; /* Dark Navy */
+            color: #fff;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        .font-montserrat {
+            font-family: 'Montserrat', sans-serif;
+        }
+        
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #2d3748; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4a5568; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #718096; 
+        }
+
+        /* アニメーション */
+        @keyframes glow {
+            0%, 100% { text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+            50% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.8), 0 0 30px rgba(255, 215, 0, 0.6); }
+        }
+        .title-glow {
+            animation: glow 3s infinite ease-in-out;
+        }
+
+        /* 針のアニメーション */
+        @keyframes tick {
+            0% { transform: translateX(-50%) rotate(0deg); }
+            50% { transform: translateX(-50%) rotate(-20deg); }
+            100% { transform: translateX(-50%) rotate(0deg); }
+        }
+        .indicator-tick {
+            animation: tick 0.1s ease-in-out;
+        }
+
+        /* サイドバーアニメーション */
+        .sidebar {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar.closed {
+            transform: translateX(-100%);
+        }
+
+        /* レンジスライダーのカスタマイズ */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ecc94b;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #4a5568;
+            border-radius: 2px;
+        }
+
+        /* 中央ボタンのパルス */
+        @keyframes pulse-btn {
+            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(220, 38, 38, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+        .btn-pulse {
+            animation: pulse-btn 2s infinite;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-slate-900">
+
+    <!-- 背景の装飾 -->
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden pointer-events-none -z-10">
+        <div class="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-900/20 rounded-full blur-[100px]"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-900/20 rounded-full blur-[100px]"></div>
+    </div>
+
+    <!-- ヘッダーアイコン -->
+    <div class="absolute top-4 left-4 z-50">
+        <button onclick="toggleSidebar()" class="w-12 h-12 bg-slate-800 rounded-full text-yellow-500 hover:bg-slate-700 hover:text-yellow-400 transition shadow-lg flex items-center justify-center border border-slate-600">
+            <i class="fas fa-cog text-xl"></i>
+        </button>
+    </div>
+    <div class="absolute top-4 right-4 z-50">
+        <button onclick="toggleSound()" id="soundBtn" class="w-12 h-12 bg-slate-800 rounded-full text-emerald-500 hover:bg-slate-700 hover:text-emerald-400 transition shadow-lg flex items-center justify-center border border-slate-600">
+            <i class="fas fa-volume-up text-xl"></i>
+        </button>
+    </div>
+
+    <!-- 設定サイドバー -->
+    <aside id="sidebar" class="sidebar fixed top-0 left-0 h-full w-full md:w-[400px] bg-slate-800/95 backdrop-blur-md z-40 shadow-2xl border-r border-slate-700 flex flex-col transform">
+        <div class="p-6 border-b border-slate-700 flex justify-between items-center bg-slate-800">
+            <h2 class="text-xl font-bold text-yellow-500 flex items-center gap-2">
+                <i class="fas fa-sliders-h"></i> 設定
+            </h2>
+            <button onclick="toggleSidebar()" class="text-slate-400 hover:text-white transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto flex-grow space-y-6">
+            <!-- アクションボタン -->
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="autoPalette()" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white py-3 px-4 rounded-xl font-bold text-sm shadow-lg transition transform active:scale-95">
+                    <i class="fas fa-magic mr-1"></i> 配色オート
+                </button>
+                <button onclick="confirmReset()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 py-3 px-4 rounded-xl font-bold text-sm shadow transition transform active:scale-95">
+                    <i class="fas fa-undo mr-1"></i> リセット
+                </button>
+            </div>
+
+            <div class="bg-slate-700/50 p-4 rounded-xl border border-slate-600">
+                 <div class="flex justify-between items-center mb-2">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">項目リスト</label>
+                    <button onclick="addItem()" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded transition">
+                        <i class="fas fa-plus"></i> 追加
+                    </button>
+                 </div>
+                 
+                 <!-- 項目リストコンテナ -->
+                 <div id="itemsList" class="space-y-3">
+                     <!-- JSでここにアイテムを注入 -->
+                 </div>
+            </div>
+            
+            <!-- プリセット機能 -->
+            <div class="bg-slate-700/50 p-4 rounded-xl border border-slate-600 flex flex-col h-64">
+                 <div class="flex justify-between items-end mb-3 border-b border-slate-600 pb-2">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">保存済みプリセット</label>
+                    <button onclick="promptSavePreset()" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition flex items-center gap-1 shadow-sm font-bold">
+                        <i class="fas fa-save"></i> 保存
+                    </button>
+                 </div>
+                 
+                 <!-- プリセットリスト -->
+                 <div id="presetList" class="flex-grow overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                     <!-- JSで生成 -->
+                 </div>
+            </div>
+        </div>
+        
+        <div class="p-4 border-t border-slate-700 bg-slate-800 text-center">
+            <p class="text-xs text-slate-500">© 2025 Grand Roulette</p>
+        </div>
+    </aside>
+
+    <!-- メインコンテンツ -->
+    <!-- 修正: md:ml-[400px] でPC表示時はサイドバー分ずらすが、中身はw-fullで親要素に追従させる -->
+    <main id="mainArea" class="flex-grow flex flex-col items-center justify-center relative p-4 transition-all duration-300 ease-in-out md:ml-[400px]" onclick="handleOutsideClick(event)">
+        <!-- タイトル -->
+        <h1 class="font-montserrat text-3xl md:text-5xl lg:text-6xl font-black text-yellow-500 tracking-wider mb-4 md:mb-8 title-glow text-center z-10 select-none transition-all">
+            GRAND ROULETTE
+        </h1>
+
+        <!-- ルーレットエリア -->
+        <!-- 修正: 高さ(60vh)または親要素の幅、あるいは最大幅500pxのうち、最も小さいサイズを適用して正方形を維持 -->
+        <div class="relative aspect-square transition-all duration-300 mx-auto" style="width: min(100% - 2rem, 60vh); max-width: 500px;">
+            <!-- 針 -->
+            <div id="indicator" class="absolute top-[-15px] md:top-[-20px] left-1/2 transform -translate-x-1/2 z-20 filter drop-shadow-xl pointer-events-none transition-all">
+                <svg width="40" height="50" viewBox="0 0 50 60" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-10 h-12 md:w-12 md:h-16">
+                    <path d="M25 60L0 0H50L25 60Z" fill="#FF4444"/>
+                    <path d="M25 60L0 0H50L25 60Z" stroke="#880000" stroke-width="2"/>
+                </svg>
+            </div>
+
+            <!-- 外枠 -->
+            <div class="absolute inset-[-10px] md:inset-[-15px] rounded-full border-[8px] md:border-[10px] border-slate-700 shadow-2xl bg-slate-800 -z-10 transition-all"></div>
+
+            <!-- Canvas -->
+            <canvas id="rouletteCanvas" width="1000" height="1000" class="w-full h-full rounded-full shadow-2xl transform transition-transform duration-100"></canvas>
+
+            <!-- 中央SPINボタン -->
+            <button id="spinBtn" onclick="spin()" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-20 h-20 md:w-24 md:h-24 rounded-full bg-gradient-to-br from-red-600 to-red-800 border-4 border-yellow-600 shadow-xl z-30 flex items-center justify-center group active:scale-95 transition btn-pulse overflow-hidden">
+                <div class="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition"></div>
+                <span class="font-montserrat font-black text-lg md:text-xl text-white tracking-widest drop-shadow-md group-hover:scale-110 transition">SPIN</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- 結果モーダル -->
+    <div id="resultModal" class="fixed inset-0 z-[100] hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-yellow-600/30 rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform transition-all scale-0 opacity-0" id="modalContent">
+            <div class="text-sm font-bold text-yellow-500 mb-2 uppercase tracking-[0.2em]">Winner</div>
+            <h2 id="resultText" class="text-4xl font-black text-white mb-8 leading-tight drop-shadow-lg"></h2>
+            
+            <button onclick="closeModal()" class="w-full bg-gradient-to-r from-yellow-600 to-yellow-500 text-slate-900 font-black py-4 rounded-xl hover:from-yellow-500 hover:to-yellow-400 transition shadow-lg text-lg">
+                CONTINUE
+            </button>
+        </div>
+        <canvas id="confettiCanvas" class="absolute inset-0 pointer-events-none z-[100]"></canvas>
+    </div>
+
+    <!-- 汎用ダイアログ -->
+    <div id="customDialog" class="fixed inset-0 z-[110] hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl p-6 max-w-sm w-full shadow-2xl transform transition-all scale-95 opacity-0" id="dialogContent">
+            <h3 id="dialogTitle" class="text-lg font-bold text-white mb-2">確認</h3>
+            <p id="dialogMessage" class="text-slate-300 mb-4 text-sm leading-relaxed"></p>
+            
+            <input type="text" id="dialogInput" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white mb-4 hidden focus:border-yellow-500 outline-none" placeholder="入力してください...">
+
+            <div class="flex justify-end gap-3">
+                <button id="dialogCancelBtn" onclick="closeDialog(false)" class="px-4 py-2 rounded-lg text-slate-400 hover:bg-slate-700 hover:text-white transition font-bold text-sm">キャンセル</button>
+                <button id="dialogOkBtn" onclick="closeDialog(true)" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition font-bold text-sm shadow-lg">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 状態管理 ---
+        const defaultItems = [
+            { id: 1, text: '特賞: 旅行券', weight: 1, color: '#ef4444' }, 
+            { id: 2, text: '和牛ステーキ', weight: 3, color: '#f7fafc' }, 
+            { id: 3, text: 'アマギフ 5k', weight: 5, color: '#a7f3d0' }, 
+            { id: 4, text: 'お菓子詰め合わせ', weight: 10, color: '#63b3ed' }, 
+            { id: 5, text: 'ハズレ', weight: 10, color: '#2d3748' }, 
+            { id: 6, text: 'もう一回', weight: 5, color: '#38b2ac' } 
+        ];
+
+        const defaultPresets = {
+            'ランチ': [
+                { id: 1, text: '中華', weight: 1, color: '#F56565' },
+                { id: 2, text: 'パスタ', weight: 1, color: '#4299E1' },
+                { id: 3, text: '定食', weight: 1, color: '#ECC94B' },
+                { id: 4, text: 'カレー', weight: 1, color: '#ED8936' },
+                { id: 5, text: 'コンビニ', weight: 1, color: '#A0AEC0' }
+            ],
+            'Yes/No': [
+                { id: 1, text: 'YES', weight: 1, color: '#48BB78' },
+                { id: 2, text: 'NO', weight: 1, color: '#F56565' }
+            ],
+            '罰ゲーム': [
+                { id: 1, text: '一発芸', weight: 2, color: '#ED64A6' },
+                { id: 2, text: '初恋の話', weight: 2, color: '#9F7AEA' },
+                { id: 3, text: 'セーフ', weight: 5, color: '#ECC94B' },
+                { id: 4, text: 'ジュース奢り', weight: 3, color: '#4299E1' }
+            ]
+        };
+
+        let items = JSON.parse(JSON.stringify(defaultItems));
+        let presets = {};
+        let isSpinning = false;
+        let currentRotation = 0;
+        let currentVelocity = 0;
+        let isSoundOn = true;
+        let audioCtx = null;
+        let animationId = null;
+
+        // DOM要素
+        const canvas = document.getElementById('rouletteCanvas');
+        const ctx = canvas.getContext('2d');
+        const itemsList = document.getElementById('itemsList');
+        const presetList = document.getElementById('presetList');
+        const sidebar = document.getElementById('sidebar');
+        const spinBtn = document.getElementById('spinBtn');
+        const indicator = document.getElementById('indicator');
+        const resultModal = document.getElementById('resultModal');
+        const modalContent = document.getElementById('modalContent');
+        const resultText = document.getElementById('resultText');
+
+        // パレット
+        const paletteColors = [
+            '#F56565', '#ED8936', '#ECC94B', '#48BB78', '#38B2AC', '#4299E1', '#667EEA', '#9F7AEA', '#ED64A6', '#A0AEC0'
+        ];
+
+        // --- 初期化 ---
+        function init() {
+            // モバイルではサイドバーを閉じる
+            if (window.innerWidth < 768) {
+                sidebar.classList.add('closed');
+            }
+            updateLayout();
+
+            initPresets();
+            renderItemsList();
+            drawRoulette();
+        }
+
+        // --- サイドバー & アイテム管理 ---
+        function toggleSidebar() {
+            sidebar.classList.toggle('closed');
+            updateLayout();
+        }
+
+        function updateLayout() {
+            const mainArea = document.getElementById('mainArea');
+            // サイドバーが閉じている場合はマージンを解除、開いている場合はマージンを追加
+            // PC (md以上) の場合のみマージン制御を行う
+            if (sidebar.classList.contains('closed')) {
+                mainArea.classList.remove('md:ml-[400px]');
+            } else {
+                mainArea.classList.add('md:ml-[400px]');
+            }
+        }
+        
+        function handleOutsideClick(e) {
+            // モバイルでサイドバーが開いている時に外側クリックで閉じる
+            if (!sidebar.classList.contains('closed') && window.innerWidth < 768) {
+                // クリックされた要素がサイドバー内でない、かつトグルボタンでない場合
+                if (!sidebar.contains(e.target) && !e.target.closest('button[onclick="toggleSidebar()"]')) {
+                    toggleSidebar();
+                }
+            }
+        }
+
+        function addItem() {
+            const id = Date.now();
+            const color = paletteColors[items.length % paletteColors.length];
+            items.push({ id, text: `項目 ${items.length + 1}`, weight: 10, color });
+            renderItemsList();
+            drawRoulette();
+        }
+
+        function deleteItem(index) {
+            if (items.length <= 2) {
+                showDialog('alert', { 
+                    title: 'エラー', 
+                    message: '最低2つの項目が必要です。これ以上削除できません。' 
+                });
+                return;
+            }
+            items.splice(index, 1);
+            renderItemsList();
+            drawRoulette();
+        }
+
+        function updateItem(index, key, value) {
+            items[index][key] = key === 'weight' ? parseInt(value) : value;
+            if (key === 'weight') {
+                document.getElementById(`weight-val-${items[index].id}`).textContent = value;
+            }
+            drawRoulette();
+        }
+
+        function confirmReset() {
+            showDialog('confirm', {
+                title: 'リセット確認',
+                message: '現在の設定をすべて破棄し、初期状態に戻しますか？',
+                onConfirm: () => {
+                    items = JSON.parse(JSON.stringify(defaultItems));
+                    renderItemsList();
+                    drawRoulette();
+                    playSound('click');
+                }
+            });
+        }
+
+        function autoPalette() {
+            const themes = [
+                ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8'],
+                ['#F72585', '#7209B7', '#3A0CA3', '#4361EE', '#4CC9F0'],
+                ['#264653', '#2A9D8F', '#E9C46A', '#F4A261', '#E76F51'],
+                ['#001219', '#005f73', '#0a9396', '#94d2bd', '#e9d8a6'],
+            ];
+            const theme = themes[Math.floor(Math.random() * themes.length)];
+            
+            items.forEach((item, i) => {
+                item.color = theme[i % theme.length];
+            });
+            renderItemsList();
+            drawRoulette();
+            playSound('click');
+        }
+
+        function renderItemsList() {
+            itemsList.innerHTML = '';
+            items.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'bg-slate-800 p-3 rounded-lg border border-slate-600 flex flex-col gap-2 group';
+                div.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <input type="color" value="${item.color}" 
+                            class="w-8 h-8 rounded cursor-pointer border-none bg-transparent"
+                            onchange="updateItem(${index}, 'color', this.value)">
+                        <input type="text" value="${item.text}" 
+                            class="flex-grow bg-slate-900 border border-slate-700 rounded px-2 py-1 text-sm text-white focus:border-yellow-500 outline-none"
+                            oninput="updateItem(${index}, 'text', this.value)">
+                        <button onclick="deleteItem(${index})" class="text-slate-500 hover:text-red-500 transition px-2">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-400 w-8">比率</span>
+                        <input type="range" min="1" max="50" value="${item.weight}" 
+                            class="flex-grow h-1 bg-slate-600 rounded-lg appearance-none cursor-pointer"
+                            oninput="updateItem(${index}, 'weight', this.value)">
+                        <span id="weight-val-${item.id}" class="text-xs text-yellow-500 font-mono w-6 text-right">${item.weight}</span>
+                    </div>
+                `;
+                itemsList.appendChild(div);
+            });
+        }
+
+        // --- プリセット管理 ---
+        function initPresets() {
+            const saved = localStorage.getItem('roulette_presets');
+            if (saved) {
+                try {
+                    presets = JSON.parse(saved);
+                } catch(e) {
+                    presets = JSON.parse(JSON.stringify(defaultPresets));
+                }
+            } else {
+                presets = JSON.parse(JSON.stringify(defaultPresets));
+                savePresetsToStorage();
+            }
+            renderPresets();
+        }
+
+        function savePresetsToStorage() {
+            localStorage.setItem('roulette_presets', JSON.stringify(presets));
+        }
+
+        function renderPresets() {
+            presetList.innerHTML = '';
+            if (Object.keys(presets).length === 0) {
+                presetList.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">保存されたプリセットはありません</div>';
+                return;
+            }
+
+            Object.keys(presets).forEach(name => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center justify-between bg-slate-800 hover:bg-slate-750 p-2.5 rounded-lg border border-slate-700 hover:border-slate-500 transition group select-none';
+                div.innerHTML = `
+                    <div class="flex-grow cursor-pointer flex items-center gap-2" onclick="loadPreset('${name}')">
+                        <div class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                        <span class="text-sm text-slate-200 font-bold truncate">${name}</span>
+                    </div>
+                    <button onclick="confirmDeletePreset('${name}')" class="text-slate-600 hover:text-red-400 p-1.5 transition rounded hover:bg-slate-900/50" title="削除">
+                        <i class="fas fa-trash-alt text-xs"></i>
+                    </button>
+                `;
+                presetList.appendChild(div);
+            });
+        }
+
+        function promptSavePreset() {
+            showDialog('prompt', {
+                title: 'プリセットの保存',
+                message: '現在の設定に名前を付けて保存します。',
+                placeholder: '例: マイプリセット',
+                onConfirm: (name) => {
+                    const trimmedName = name ? name.trim() : '';
+                    if (!trimmedName) return;
+
+                    if (presets[trimmedName]) {
+                        // 上書き確認
+                        setTimeout(() => {
+                            showDialog('confirm', {
+                                title: '上書き確認',
+                                message: `「${trimmedName}」は既に存在します。上書きしますか？`,
+                                onConfirm: () => {
+                                    savePresetInternal(trimmedName);
+                                }
+                            });
+                        }, 200);
+                    } else {
+                        savePresetInternal(trimmedName);
+                    }
+                }
+            });
+        }
+
+        function savePresetInternal(name) {
+            presets[name] = JSON.parse(JSON.stringify(items));
+            savePresetsToStorage();
+            renderPresets();
+            playSound('click');
+        }
+
+        function confirmDeletePreset(name) {
+            showDialog('confirm', {
+                title: '削除確認',
+                message: `プリセット「${name}」を本当に削除しますか？`,
+                onConfirm: () => {
+                    delete presets[name];
+                    savePresetsToStorage();
+                    renderPresets();
+                    playSound('click');
+                }
+            });
+        }
+
+        function loadPreset(name) {
+            if (presets[name]) {
+                items = JSON.parse(JSON.stringify(presets[name]));
+                renderItemsList();
+                drawRoulette();
+                // スマホならサイドバーを閉じる
+                if (window.innerWidth < 768) toggleSidebar();
+                playSound('click');
+            }
+        }
+
+
+        // --- ダイアログ制御 ---
+        const customDialog = document.getElementById('customDialog');
+        const dialogTitle = document.getElementById('dialogTitle');
+        const dialogMessage = document.getElementById('dialogMessage');
+        const dialogInput = document.getElementById('dialogInput');
+        const dialogOkBtn = document.getElementById('dialogOkBtn');
+        const dialogCancelBtn = document.getElementById('dialogCancelBtn');
+        const dialogContent = document.getElementById('dialogContent');
+        
+        let onDialogConfirm = null;
+
+        function showDialog(type, { title, message, placeholder, onConfirm }) {
+            dialogTitle.textContent = title;
+            dialogMessage.textContent = message;
+            onDialogConfirm = onConfirm;
+
+            // リセット
+            dialogInput.classList.add('hidden');
+            dialogCancelBtn.classList.remove('hidden');
+            dialogOkBtn.textContent = 'OK';
+            dialogInput.value = '';
+
+            if (type === 'alert') {
+                dialogCancelBtn.classList.add('hidden');
+            } else if (type === 'prompt') {
+                dialogInput.classList.remove('hidden');
+                if (placeholder) dialogInput.placeholder = placeholder;
+                dialogOkBtn.textContent = '保存';
+            } else if (type === 'confirm') {
+                dialogOkBtn.textContent = 'はい';
+            }
+
+            customDialog.classList.remove('hidden');
+            setTimeout(() => {
+                dialogContent.style.transform = 'scale(1)';
+                dialogContent.style.opacity = '1';
+                if(type === 'prompt') dialogInput.focus();
+            }, 10);
+        }
+
+        function closeDialog(isOk) {
+            if (isOk && onDialogConfirm) {
+                const val = dialogInput.value;
+                onDialogConfirm(val);
+            }
+
+            dialogContent.style.transform = 'scale(0.95)';
+            dialogContent.style.opacity = '0';
+            setTimeout(() => {
+                customDialog.classList.add('hidden');
+                onDialogConfirm = null;
+            }, 200);
+        }
+
+
+        // --- ルーレット描画 ---
+        function getTotalWeight() {
+            return items.reduce((sum, item) => sum + item.weight, 0);
+        }
+
+        function drawRoulette() {
+            const width = canvas.width;
+            const height = canvas.height;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = width / 2 - 20; 
+            
+            ctx.clearRect(0, 0, width, height);
+
+            const totalWeight = getTotalWeight();
+            let startAngle = currentRotation;
+
+            items.forEach((item) => {
+                const sliceAngle = (item.weight / totalWeight) * 2 * Math.PI;
+                const endAngle = startAngle + sliceAngle;
+
+                // セクター
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.fillStyle = item.color;
+                ctx.fill();
+                
+                ctx.strokeStyle = '#1a202c'; 
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // テキスト
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + sliceAngle / 2);
+                
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                
+                // フォントサイズもCanvasサイズ(1000)に合わせて固定
+                const fontSize = radius / 12; 
+                ctx.font = `bold ${fontSize}px "M PLUS Rounded 1c"`;
+                
+                const textX = radius - 40;
+                
+                // 縁取り
+                ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                ctx.lineWidth = 4;
+                ctx.strokeText(item.text, textX, 0);
+                
+                ctx.fillStyle = '#fff';
+                ctx.fillText(item.text, textX, 0);
+                
+                ctx.restore();
+
+                startAngle = endAngle;
+            });
+            
+            // 影演出
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+            ctx.lineWidth = 10;
+            ctx.stroke();
+        }
+
+        // --- アニメーション & 物理演算 ---
+        function spin() {
+            if (isSpinning) return;
+            if (items.length < 2) {
+                showDialog('alert', { 
+                    title: 'エラー', 
+                    message: '項目が少なすぎます。最低2つ以上の項目を追加してください。' 
+                });
+                return;
+            }
+
+            initAudio();
+            isSpinning = true;
+            spinBtn.classList.remove('btn-pulse');
+            spinBtn.classList.add('opacity-80', 'cursor-not-allowed');
+            
+            currentVelocity = 0.5 + Math.random() * 0.3;
+            
+            // 回転中はサイドバーを閉じて全画面で見せる
+            sidebar.classList.add('closed');
+            updateLayout();
+
+            lastSoundIndex = -1;
+            animate();
+        }
+
+        let lastSoundIndex = -1;
+
+        function animate() {
+            if (!isSpinning) return;
+
+            currentVelocity *= 0.988; 
+            currentRotation += currentVelocity;
+            
+            const totalWeight = getTotalWeight();
+            const normalizedRotation = currentRotation % (2 * Math.PI);
+            let pointerAngle = (1.5 * Math.PI) - normalizedRotation;
+            if (pointerAngle < 0) pointerAngle += 2 * Math.PI;
+
+            let currentAngle = 0;
+            let currentIndex = -1;
+            
+            for (let i = 0; i < items.length; i++) {
+                const sliceAngle = (items[i].weight / totalWeight) * 2 * Math.PI;
+                if (pointerAngle >= currentAngle && pointerAngle < currentAngle + sliceAngle) {
+                    currentIndex = i;
+                    break;
+                }
+                currentAngle += sliceAngle;
+            }
+
+            if (currentIndex !== -1 && currentIndex !== lastSoundIndex) {
+                if (currentVelocity > 0.05) {
+                    playSound('tick');
+                    indicator.classList.remove('indicator-tick');
+                    void indicator.offsetWidth;
+                    indicator.classList.add('indicator-tick');
+                }
+                lastSoundIndex = currentIndex;
+            }
+
+            drawRoulette();
+
+            if (currentVelocity < 0.0015) {
+                isSpinning = false;
+                currentVelocity = 0;
+                spinBtn.classList.add('btn-pulse');
+                spinBtn.classList.remove('opacity-80', 'cursor-not-allowed');
+                showResult(items[currentIndex].text);
+            } else {
+                animationId = requestAnimationFrame(animate);
+            }
+        }
+
+        // --- 結果表示 ---
+        function showResult(text) {
+            resultText.textContent = text;
+            resultModal.classList.remove('hidden');
+            setTimeout(() => {
+                modalContent.style.transform = 'scale(1)';
+                modalContent.style.opacity = '1';
+            }, 50);
+            
+            playSound('win');
+            startConfetti();
+        }
+
+        function closeModal() {
+            modalContent.style.transform = 'scale(0.8)';
+            modalContent.style.opacity = '0';
+            setTimeout(() => {
+                resultModal.classList.add('hidden');
+                stopConfetti();
+            }, 300);
+        }
+
+        // --- オーディオ ---
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleSound() {
+            isSoundOn = !isSoundOn;
+            const btn = document.getElementById('soundBtn');
+            if (isSoundOn) {
+                btn.innerHTML = '<i class="fas fa-volume-up text-xl"></i>';
+                btn.classList.replace('text-slate-500', 'text-emerald-500');
+            } else {
+                btn.innerHTML = '<i class="fas fa-volume-mute text-xl"></i>';
+                btn.classList.replace('text-emerald-500', 'text-slate-500');
+            }
+        }
+
+        function playSound(type) {
+            if (!isSoundOn || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'tick') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, t);
+                osc.frequency.exponentialRampToValueAtTime(100, t + 0.05);
+                gain.gain.setValueAtTime(0.2, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.05);
+                osc.start(t);
+                osc.stop(t + 0.05);
+            } else if (type === 'win') {
+                const freqs = [523.25, 659.25, 783.99, 1046.50];
+                freqs.forEach((f, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'sine';
+                    o.frequency.value = f;
+                    g.gain.setValueAtTime(0, t);
+                    g.gain.linearRampToValueAtTime(0.1, t + 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.01, t + 2);
+                    o.start(t);
+                    o.stop(t + 2);
+                });
+            } else {
+                osc.frequency.setValueAtTime(300, t);
+                gain.gain.setValueAtTime(0.1, t);
+                gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1);
+                osc.start(t);
+                osc.stop(t + 0.1);
+            }
+        }
+
+        // --- 紙吹雪 ---
+        let confettiReq;
+        const cCanvas = document.getElementById('confettiCanvas');
+        const cCtx = cCanvas.getContext('2d');
+        let particles = [];
+
+        function startConfetti() {
+            cCanvas.width = window.innerWidth;
+            cCanvas.height = window.innerHeight;
+            particles = [];
+            for(let i=0; i<150; i++) {
+                particles.push({
+                    x: cCanvas.width/2, y: cCanvas.height/2,
+                    vx: (Math.random()-0.5)*25, vy: (Math.random()-0.5)*25,
+                    c: `hsl(${Math.random()*360}, 100%, 50%)`,
+                    s: Math.random()*8+4
+                });
+            }
+            updateConfetti();
+        }
+        function updateConfetti() {
+            cCtx.clearRect(0,0,cCanvas.width,cCanvas.height);
+            let active = false;
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.vy += 0.5; p.vx *= 0.95;
+                if(p.y < cCanvas.height) active = true;
+                cCtx.fillStyle = p.c;
+                cCtx.fillRect(p.x, p.y, p.s, p.s);
+            });
+            if(active) confettiReq = requestAnimationFrame(updateConfetti);
+        }
+        function stopConfetti() {
+            cancelAnimationFrame(confettiReq);
+            cCtx.clearRect(0,0,cCanvas.width,cCanvas.height);
+        }
+
+        // 実行
+        init();
+        
+        window.addEventListener('resize', () => {
+            drawRoulette();
+            cCanvas.width = window.innerWidth;
+            cCanvas.height = window.innerHeight;
+        });
+
+    </script>
+</body>
+</html>
